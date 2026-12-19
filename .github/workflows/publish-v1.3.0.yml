@@ -1,0 +1,45 @@
+name: Publish v1.3.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v1.3.0.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify files
+        run: sha256sum -c SHA256SUMS.txt
+      - name: Publish versioned assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.3.0 >/dev/null 2>&1; then
+            echo "Already published; not overwriting."
+          else
+            gh release create v1.3.0 FM_Face_Converter_v1.3.0.exe FM_Face_Converter_v1.3.0.html SHA256SUMS.txt --target "$GITHUB_SHA" --title "FM Face Converter v1.3.0" --notes-file RELEASE_NOTES.md
+          fi
+      - name: Add versioned download names to previous releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          add_alias() {
+            tag="$1"
+            ext="$2"
+            original="FM_Face_Converter.$ext"
+            alias="FM_Face_Converter_$tag.$ext"
+            names="$(gh release view "$tag" --json assets --jq '.assets[].name')"
+            if printf '%s\n' "$names" | grep -Fxq "$alias"; then return; fi
+            if ! printf '%s\n' "$names" | grep -Fxq "$original"; then return; fi
+            folder="$(mktemp -d)"
+            gh release download "$tag" --pattern "$original" --dir "$folder"
+            cp "$folder/$original" "$folder/$alias"
+            gh release upload "$tag" "$folder/$alias"
+          }
+          add_alias v1.1.0 exe
+          add_alias v1.2.0 exe
+          add_alias v1.2.0 html

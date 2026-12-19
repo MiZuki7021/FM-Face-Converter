@@ -14,8 +14,8 @@ using System.Diagnostics;
 using System.Reflection;
 [assembly: AssemblyTitle("FM Face Converter")]
 [assembly: AssemblyDescription("Batch avatar conversion and XML mapping")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace FMFaceConverter {
     sealed class Entry {
@@ -180,7 +180,17 @@ processStopped|处理停止：{0}|Processing stopped: {0}|処理が停止しま�
 checkXml|已输出 {0:N0} 张；请检查 XML 是否成功生成。|Saved {0:N0} images; check whether XML was generated.|{0:N0} 件出力済みです。XML が生成されたか確認してください。|{0:N0}개 이미지를 저장했습니다. XML이 생성되었는지 확인하세요.
 busyClose|任务正在运行，请先停止并等待当前操作结束。|A task is running. Stop it and wait for the current operation to finish.|処理中です。停止して現在の操作が終わるまでお待ちください。|작업 진행 중입니다. 중지한 후 현재 작업이 끝날 때까지 기다리세요.
 prefsFail|语言设置无法保存，下次启动时会重新询问。|The language setting could not be saved. You will be asked again next time.|言語設定を保存できませんでした。次回起動時に再度選択します。|언어 설정을 저장하지 못했습니다. 다음 실행 시 다시 선택해야 합니다.
-language|语言|Language|言語|언어";
+language|语言|Language|言語|언어
+latestRelease|最新发布|Latest release|最新版|최신 릴리스
+baiduMirror|百度网盘|Baidu mirror|Baidu ミラー|바이두 미러
+checkNow|检查更新|Check update|更新を確認|업데이트 확인
+checkIdle|当前版本 v{0} · 等待检查|Current v{0} · Waiting to check|現在 v{0} · 確認待ち|현재 v{0} · 확인 대기
+checkingVersion|当前 v{0} · 正在检查 GitHub…|Current v{0} · Checking GitHub…|現在 v{0} · GitHub を確認中…|현재 v{0} · GitHub 확인 중…
+upToDate|当前 v{0} · 最新 v{1} · 已是最新版|Current v{0} · Latest v{1} · Up to date|現在 v{0} · 最新 v{1} · 最新版です|현재 v{0} · 최신 v{1} · 최신 버전입니다
+newVersion|当前 v{0} · 最新 v{1} · 有新版本，请访问最新发布|Current v{0} · Latest v{1} · Update available; open latest release|現在 v{0} · 最新 v{1} · 更新があります。最新版を開いてください|현재 v{0} · 최신 v{1} · 새 버전이 있습니다. 최신 릴리스를 여세요
+ahead|当前 v{0} · GitHub 最新 v{1} · 当前版本较新|Current v{0} · GitHub latest v{1} · Local version is newer|現在 v{0} · GitHub 最新 v{1} · ローカル版が新しいです|현재 v{0} · GitHub 최신 v{1} · 현재 버전이 더 최신입니다
+checkUnavailable|当前 v{0} · GitHub 无法连接或核对；请通过百度网盘手动比较文件版本|Current v{0} · GitHub check unavailable; compare versioned files on Baidu mirror|現在 v{0} · GitHub を確認できません。Baidu ミラーでファイルのバージョンを確認してください|현재 v{0} · GitHub 확인 불가. 바이두 미러의 파일 버전을 확인하세요
+openLinkFail|无法打开网页，请手动访问：{0}|Could not open the page. Visit: {0}|ページを開けません。次の URL にアクセスしてください：{0}|페이지를 열 수 없습니다. 다음 URL로 이동하세요: {0}";
             foreach(var line in table.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
                 var cells=line.Split('|');if(cells.Length!=5||cells.Skip(1).Any(String.IsNullOrWhiteSpace))throw new Exception("Invalid translation: "+cells[0]);
                 Texts.Add(cells[0],cells.Skip(1).ToArray());
@@ -221,12 +231,43 @@ language|语言|Language|言語|언어";
             Controls.Add(panel);
         }
     }
+    static class UpdateChecker {
+        public const string Current="1.3.0";
+        public const string Project="https://github.com/MiZuki7021/FM-Face-Converter";
+        public const string Latest=Project+"/releases/latest";
+        public const string Mirror="https://pan.baidu.com/s/52H46U1Zw3IW8xSKaE3LG0Q";
+        const string Api="https://api.github.com/repos/MiZuki7021/FM-Face-Converter/releases/latest";
+        [System.Runtime.Serialization.DataContract]
+        private sealed class Release { [System.Runtime.Serialization.DataMember(Name="tag_name")] public string Tag {get;set;} }
+        public static Version ParseTag(string tag) {
+            if(String.IsNullOrEmpty(tag)||!Regex.IsMatch(tag,@"^v?[0-9]+\.[0-9]+\.[0-9]+$")) throw new FormatException("Invalid release version.");
+            Version v;if(!Version.TryParse(tag.TrimStart('v'),out v))throw new FormatException("Invalid release version.");return v;
+        }
+        public static string Compare(string remote) {int c=ParseTag(Current).CompareTo(ParseTag(remote));return c<0?"newVersion":c>0?"ahead":"upToDate";}
+        public static string FetchLatest() {
+            // The only automatic network request is the public GitHub release metadata. No image or UID is sent.
+            System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
+            var r=(System.Net.HttpWebRequest)System.Net.WebRequest.Create(Api);r.Method="GET";r.UserAgent="FM-Face-Converter/"+Current;r.Accept="application/vnd.github+json";r.Timeout=7000;r.ReadWriteTimeout=7000;
+            using(var response=r.GetResponse())using(var stream=response.GetResponseStream()){
+                var release=(Release)new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(Release)).ReadObject(stream);
+                return ParseTag(release.Tag).ToString(3);
+            }
+        }
+        public static void SelfTest(){
+            if(Compare("v1.3.0")!="upToDate"||Compare("v1.10.0")!="newVersion"||Compare("v1.2.9")!="ahead")throw new Exception("Version comparison failed");
+            try{ParseTag("not-a-version");throw new Exception("Version parse accepted invalid tag");}catch(FormatException){}
+        }
+    }
+
     class MainForm:Form {
         TextBox src=new TextBox(),dst=new TextBox(),log=new TextBox();
         Button pickSrc=new Button(),pickDst=new Button(),scan=new Button(),start=new Button(),cancel=new Button(),open=new Button();
         CheckBox recursive=new CheckBox(); ComboBox language=new ComboBox();
         DataGridView preview=new DataGridView();
         Label stats=new Label(),status=new Label(),title=new Label(),subtitle=new Label(),sourceLabel=new Label(),destLabel=new Label(),footer=new Label();
+        LinkLabel githubLink=new LinkLabel(),latestLink=new LinkLabel(),mirrorLink=new LinkLabel(),checkLink=new LinkLabel();
+        Label updateStatus=new Label();
+        bool checking=false; string checkState="checkIdle",remoteVersion="";
         ProgressBar progress=new ProgressBar();
         string source,dest; Plan plan;bool busy;CancellationTokenSource cts;
         readonly string prefs;
@@ -234,8 +275,8 @@ language|语言|Language|言語|언어";
         public MainForm(string settingsPath) {
             prefs=settingsPath;StartPosition=FormStartPosition.CenterScreen;Size=new Size(990,740);MinimumSize=new Size(910,680);
             Font=new Font("Segoe UI",10F);BackColor=Color.FromArgb(244,247,249);ForeColor=ink;AutoScaleMode=AutoScaleMode.Font;
-            var main=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=8,Padding=new Padding(18),BackColor=BackColor};
-            main.RowStyles.Add(new RowStyle(SizeType.Absolute,90));main.RowStyles.Add(new RowStyle(SizeType.Absolute,91));main.RowStyles.Add(new RowStyle(SizeType.Absolute,44));main.RowStyles.Add(new RowStyle(SizeType.Absolute,32));main.RowStyles.Add(new RowStyle(SizeType.Percent,60));main.RowStyles.Add(new RowStyle(SizeType.Absolute,52));main.RowStyles.Add(new RowStyle(SizeType.Percent,40));main.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
+            var main=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=10,Padding=new Padding(18),BackColor=BackColor};
+            main.RowStyles.Add(new RowStyle(SizeType.Absolute,90));main.RowStyles.Add(new RowStyle(SizeType.Absolute,91));main.RowStyles.Add(new RowStyle(SizeType.Absolute,44));main.RowStyles.Add(new RowStyle(SizeType.Absolute,32));main.RowStyles.Add(new RowStyle(SizeType.Percent,60));main.RowStyles.Add(new RowStyle(SizeType.Absolute,52));main.RowStyles.Add(new RowStyle(SizeType.Percent,40));main.RowStyles.Add(new RowStyle(SizeType.Absolute,42));main.RowStyles.Add(new RowStyle(SizeType.Absolute,33));main.RowStyles.Add(new RowStyle(SizeType.Absolute,34));
             Controls.Add(main);
             var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2};header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,160));header.RowStyles.Add(new RowStyle(SizeType.Absolute,44));header.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             title.Font=new Font(Font.FontFamily,20F,FontStyle.Bold);title.Dock=DockStyle.Fill;title.TextAlign=ContentAlignment.MiddleLeft;
@@ -258,6 +299,12 @@ language|语言|Language|言語|언어";
             var bar=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1};bar.RowStyles.Add(new RowStyle(SizeType.Absolute,29));bar.RowStyles.Add(new RowStyle(SizeType.Percent,100));status.Dock=DockStyle.Fill;status.TextAlign=ContentAlignment.MiddleLeft;progress.Dock=DockStyle.Fill;bar.Controls.Add(status,0,0);bar.Controls.Add(progress,0,1);main.Controls.Add(bar,0,5);
             log.Dock=DockStyle.Fill;log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Both;log.WordWrap=false;log.BackColor=Color.White;main.Controls.Add(log,0,6);
             footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.MiddleLeft;footer.ForeColor=muted;main.Controls.Add(footer,0,7);
+            var links=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=true,Padding=new Padding(0,1,0,0)};
+            githubLink.Text="GitHub: github.com/MiZuki7021/FM-Face-Converter";
+            foreach(var link in new[]{githubLink,latestLink,mirrorLink,checkLink}){link.AutoSize=true;link.Margin=new Padding(0,3,12,2);link.LinkColor=green;link.ActiveLinkColor=green;links.Controls.Add(link);}
+            main.Controls.Add(links,0,8);updateStatus.Dock=DockStyle.Fill;updateStatus.ForeColor=muted;updateStatus.TextAlign=ContentAlignment.MiddleLeft;main.Controls.Add(updateStatus,0,9);
+            githubLink.LinkClicked+=(s,e)=>OpenUrl(UpdateChecker.Project);latestLink.LinkClicked+=(s,e)=>OpenUrl(UpdateChecker.Latest);mirrorLink.LinkClicked+=(s,e)=>OpenUrl(UpdateChecker.Mirror);checkLink.LinkClicked+=async(s,e)=>await CheckUpdatesAsync();
+            Shown+=async(s,e)=>await CheckUpdatesAsync();
             pickSrc.Click+=(s,e)=>Choose(true);pickDst.Click+=(s,e)=>Choose(false);recursive.CheckedChanged+=(s,e)=>ClearPlan();scan.Click+=async(s,e)=>await ScanAsync();start.Click+=async(s,e)=>await ConvertAsync();cancel.Click+=(s,e)=>{if(cts!=null){cts.Cancel();cancel.Enabled=false;status.Text=L.T("stopping");}};
             open.Click+=(s,e)=>{if(Directory.Exists(dest))Process.Start("explorer.exe","\""+dest+"\"");};
             FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show(L.T("busyClose"),L.T("app"),MessageBoxButtons.OK,MessageBoxIcon.Information);}};
@@ -268,8 +315,17 @@ language|语言|Language|言語|언어";
             Text=L.T("app");title.Text=L.T("title");subtitle.Text=L.T("subtitle");sourceLabel.Text=L.T("source");destLabel.Text=L.T("destination");
             language.AccessibleName=L.T("language");pickSrc.Text=pickDst.Text=L.T("browse");
             src.Text=source??L.T("notselected");dst.Text=dest??L.T("emptyfolder");recursive.Text=L.T("recursive");scan.Text=L.T("scan");start.Text=L.T("convert");cancel.Text=L.T("stop");open.Text=L.T("open");
-            preview.Columns[0].HeaderText=L.T("original");preview.Columns[1].HeaderText=L.T("output");preview.Columns[2].HeaderText=L.T("uid");footer.Text=L.T("footer");
+            preview.Columns[0].HeaderText=L.T("original");preview.Columns[1].HeaderText=L.T("output");preview.Columns[2].HeaderText=L.T("uid");footer.Text=L.T("footer");latestLink.Text=L.T("latestRelease");mirrorLink.Text=L.T("baiduMirror");checkLink.Text=L.T("checkNow");RenderUpdateStatus();
         }
+        void OpenUrl(string url){try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}catch{MessageBox.Show(L.T("openLinkFail",url),L.T("app"),MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
+        void RenderUpdateStatus(){updateStatus.Text=L.T(checkState,UpdateChecker.Current,remoteVersion);}
+        async Task CheckUpdatesAsync(){
+            if(checking)return;checking=true;checkState="checkingVersion";RenderUpdateStatus();
+            try{var remote=await Task.Run(()=>UpdateChecker.FetchLatest());if(IsDisposed||Disposing)return;remoteVersion=remote;checkState=UpdateChecker.Compare(remote);}
+            catch{if(IsDisposed||Disposing)return;remoteVersion="";checkState="checkUnavailable";}
+            finally{checking=false;if(!IsDisposed&&!Disposing)RenderUpdateStatus();}
+        }
+
         void StyleButton(Button b,bool primary){b.AutoSize=false;b.Size=new Size(128,32);b.Margin=new Padding(3,2,3,2);b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderColor=Color.FromArgb(203,213,221);b.BackColor=primary?green:Color.White;b.ForeColor=primary?Color.White:ink;b.Cursor=Cursors.Hand;}
         void Choose(bool isSource){using(var dlg=new FolderBrowserDialog{Description=L.T(isSource?"chooseSource":"chooseDest"),ShowNewFolderButton=!isSource}){if(dlg.ShowDialog(this)==DialogResult.OK){if(isSource){source=dlg.SelectedPath;src.Text=source;ClearPlan();}else{dest=dlg.SelectedPath;dst.Text=dest;}RefreshControls();}}}
         void ClearPlan(){plan=null;preview.Rows.Clear();stats.Text=L.T("stats",0,0,0);log.Clear();progress.Value=0;status.Text=L.T(String.IsNullOrEmpty(source)?"waiting":"rescan");RefreshControls();}
@@ -313,14 +369,14 @@ language|语言|Language|言語|언어";
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
             if(args.Length==2&&args[0]=="--self-test"){try{
                 Directory.CreateDirectory(args[1]);string prefs=Path.Combine(args[1],"isolated-settings","language.txt");
-                L.ValidateAll();
+                L.ValidateAll();UpdateChecker.SelfTest();
                 if(L.Load(prefs)!=-1)throw new Exception("Expected first-launch language prompt");
                 using(var dialog=new LanguageDialog()){dialog.CreateControl();if(dialog.SelectedLanguage!=-1)throw new Exception("Language selected before explicit choice");}
                 for(int i=0;i<L.Codes.Length;i++){
                     if(!L.Save(prefs,i)||L.Load(prefs)!=i)throw new Exception("Language preference round-trip failed: "+L.Codes[i]);
                     L.Current=i;using(var form=new MainForm(prefs)){form.CreateControl();form.TestSwitchLanguage((i+1)%L.Codes.Length);if(L.Load(prefs)!=(i+1)%L.Codes.Length)throw new Exception("Live change not saved");}
                 }
-                L.Current=0;int result=Engine.SelfTest(args[1]);File.AppendAllText(Path.Combine(args[1],"PASS.txt"),Environment.NewLine+"PASS: four complete translations, first-launch dialog constructed, preference persistence, four language UI constructions and live changes.");return result;
+                L.Current=0;int result=Engine.SelfTest(args[1]);File.AppendAllText(Path.Combine(args[1],"PASS.txt"),Environment.NewLine+"PASS: four complete translations, first-launch dialog constructed, preference persistence, four language UI constructions, live changes and version comparison.");return result;
             }catch(Exception e){try{File.WriteAllText(Path.Combine(args[1],"FAIL.txt"),e.ToString());}catch{}return 1;}}
             string settings=L.SettingsPath;int chosen=L.Load(settings);
             if(chosen<0){using(var dialog=new LanguageDialog()){if(dialog.ShowDialog()!=DialogResult.OK||dialog.SelectedLanguage<0)return 0;chosen=dialog.SelectedLanguage;}

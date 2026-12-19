@@ -4,13 +4,23 @@ FM 头像批量转换及 XML 生成工具 · Face image conversion and XML mappi
 
 简体中文 · English · 日本語 · 한국어
 
-**[Download v1.2.0 (Windows EXE)](https://github.com/MiZuki7021/FM-Face-Converter/releases/latest)** · [Release history](https://github.com/MiZuki7021/FM-Face-Converter/releases)
+**[Download v1.3.0 (Windows EXE)](https://github.com/MiZuki7021/FM-Face-Converter/releases/latest)** · [Release history](https://github.com/MiZuki7021/FM-Face-Converter/releases)
 
 A lightweight, offline Windows desktop utility that batch-converts WebP, PNG, JPEG and BMP face images to real PNG files, renames them to face_UID.png, retains regen r- prefixes and generates config.xml. No Python or browser required.
 
+## Download and updates / 下载与更新
+
+- [Windows EXE v1.3.0](https://github.com/MiZuki7021/FM-Face-Converter/releases/download/v1.3.0/FM_Face_Converter_v1.3.0.exe)
+- [Offline HTML v1.3.0](https://github.com/MiZuki7021/FM-Face-Converter/releases/download/v1.3.0/FM_Face_Converter_v1.3.0.html)
+- [Baidu mirror / 百度网盘备用地址](https://pan.baidu.com/s/52H46U1Zw3IW8xSKaE3LG0Q)
+
+Both editions check GitHub's public latest release metadata at startup and compare numeric versions, with a manual check button. This is the only automatic network request; image files and UIDs are never sent. If GitHub is unavailable, use the Baidu mirror and compare the version in the filename manually (there is no verified version manifest for the mirror). Updates are not automatically downloaded or installed.
+
+两个版本均在启动时自动核对 GitHub 最新版本，亦可手动检查。国内无法访问 GitHub 时可使用百度网盘备用链接，但网盘需要作者手动同步文件，程序无法独立核实其最新版本。文件名均包含版本号，旧版下载链接保留。
+
 ## Browser edition / 网页版 / ブラウザー版 / 웹 버전
 
-**[Download multilingual HTML](https://github.com/MiZuki7021/FM-Face-Converter/releases/download/v1.2.0/FM_Face_Converter.html)** — no installation; open the downloaded file in desktop Chrome or Edge. All images are processed locally. Choose a language in the top-right menu. Browser folder permissions and supported codecs depend on your browser.
+**[Download multilingual HTML](https://github.com/MiZuki7021/FM-Face-Converter/releases/download/v1.3.0/FM_Face_Converter_v1.3.0.html)** — no installation; open the downloaded file in desktop Chrome or Edge. All images are processed locally. Choose a language in the top-right menu. Browser folder permissions and supported codecs depend on your browser.
 
 下载后在桌面版 Chrome 或 Edge 中打开，通过右上角切换语言，图片不上传。浏览器将请求本地文件夹读取和写入权限。
 
@@ -72,7 +82,7 @@ The script invokes the Windows .NET Framework C# compiler. No third-party runtim
 ```powershell
 $test = Join-Path $env:TEMP ("FMFaceConverter-test-" + [guid]::NewGuid())
 New-Item -ItemType Directory $test | Out-Null
-$p = Start-Process .\FM_Face_Converter.exe -ArgumentList '--self-test',"`"$test`"" -Wait -PassThru
+$p = Start-Process .\FM_Face_Converter_v1.3.0.exe -ArgumentList '--self-test',"`"$test`"" -Wait -PassThru
 Get-Content (Join-Path $test 'PASS.txt')
 ```
 

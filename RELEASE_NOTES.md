@@ -1,15 +1,11 @@
-# FM Face Converter v1.2.0 — Multilingual Edition
+# FM Face Converter v1.3.0 — Update checker
 
-- 简体中文、English、日本語、한국어
-- 首次启动语言选择窗口，保存首选语言，下次启动自动加载。
-- 主界面右上角可以切换语言（运行任务时禁止切换）。
-- 本地化主界面、提示、扫描预览、进度和转换日志。
-- 保留原版 PNG 转换、r- UID 命名、重复检测及 config.xml 生成功能。
+- EXE and HTML have independent version-specific filenames.
+- GitHub project and latest release links in both editions.
+- On startup, automatically check the public GitHub latest release metadata and compare numeric version components; also supports manual checks.
+- If GitHub cannot be reached or checked, display the Baidu mirror link and remind users to compare the filenames manually. The mirror does not provide a verified machine-readable version manifest.
+- Four languages: 简体中文、English、日本語、한국어.
+- Face conversion remains entirely local; the update check sends no face images or UIDs.
+- Does not automatically download or install updates.
 
-English, Japanese and Korean translations are now available alongside Simplified Chinese. Select your language on first launch; preferences are remembered. Switch languages from the top-right menu at any time between jobs.
-
-初回起動時の言語選択と設定の保存、右上のメニューからの切り替えに対応しました。
-
-첫 실행 시 언어 선택 및 설정 저장, 오른쪽 위 메뉴에서 언어 전환을 지원합니다.
-
-Windows 10/11 · .NET Framework 4.x · Portable, unsigned executable · System WebP codec required
+首次启动自动检查最新版，GitHub 无法核对时可使用百度网盘备用地址，网盘中的文件版本需要手动核对。旧版下载链接保留。

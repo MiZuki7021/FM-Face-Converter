@@ -1,1 +1,2 @@
-d4b08a57d28582da5198dce411c67bfba0813ad87933380eed266f234ea06b87  FM_Face_Converter.exe
+c948d7bd5a0240dba7f32b38881a51ee09d73396c7b99a3bf6ca56653c7a5e12  FM_Face_Converter_v1.3.0.exe
+aa686cf0f9a5dc3720c96650ac72c6780bada530a72967b44d089598fdfcd056  FM_Face_Converter_v1.3.0.html
