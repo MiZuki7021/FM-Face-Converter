@@ -1,0 +1,25 @@
+name: Add HTML to v1.2.0 release
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/upload-html-v1.2.0.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify HTML checksum
+        run: echo "c944e8bc7ffd337a4bef4680c56703688c3c3023916b2ddc24fd9d11cf6a6909  FM_Face_Converter.html" | sha256sum -c -
+      - name: Add HTML asset without replacing EXE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.2.0 --json assets --jq '.assets[].name' | grep -Fxq FM_Face_Converter.html; then
+            echo "HTML already present; not overwriting."
+          else
+            gh release upload v1.2.0 FM_Face_Converter.html
+          fi

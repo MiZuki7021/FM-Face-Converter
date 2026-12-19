@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FM 头像批量转换工具</title>
+<style>
+:root{color-scheme:light;font-family:"Microsoft YaHei",system-ui,sans-serif;background:#f3f5f8;color:#172234}
+*{box-sizing:border-box}body{margin:0}main{max-width:920px;margin:42px auto;padding:0 22px}h1{font-size:28px;margin:0 0 9px}p{line-height:1.7}.sub{color:#586579;margin:0 0 24px}
+section{background:white;border:1px solid #dce2ea;border-radius:12px;padding:22px;margin:16px 0}
+h2{font-size:17px;margin:0 0 15px}button{font:inherit;font-weight:600;padding:11px 17px;border:1px solid #cbd4df;border-radius:7px;background:white;color:#24364c;cursor:pointer}button:hover:not(:disabled){background:#edf2f7}button.primary{background:#176b57;color:white;border-color:#176b57}button.primary:hover:not(:disabled){background:#105343}button:disabled{opacity:.45;cursor:not-allowed}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}.path{color:#586579;overflow-wrap:anywhere}.note{font-size:13px;color:#586579}label{font-size:14px}code{font-family:Consolas,monospace;font-size:.94em;background:#eef1f6;padding:2px 4px;border-radius:4px}.stats{display:flex;gap:25px;flex-wrap:wrap;margin:10px 0 17px}.metric{font-size:13px;color:#586579}.metric strong{display:block;font-size:24px;color:#162d40;margin-top:4px}table{border-collapse:collapse;width:100%;font-size:13px;table-layout:fixed}th,td{padding:9px;border-bottom:1px solid #e4e8ee;text-align:left;overflow-wrap:anywhere}th{color:#53637a;background:#f6f8fa}progress{width:100%;height:17px;accent-color:#176b57}#status{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.7}#status.error{color:#ad321f}#log{white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:auto;background:#f5f7f9;padding:12px;border-radius:7px;font-size:12px}footer{font-size:13px;color:#586579;line-height:1.7}a{color:#176b57}
+</style>
+</head>
+<body>
+<main>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap"><h1 data-i18n="app"></h1><label><span data-i18n="language"></span> <select id="language" style="font:inherit;padding:9px;border:1px solid #cbd4df;border-radius:7px;background:white"><option value="zh-CN">简体中文</option><option value="en-US">English</option><option value="ja-JP">日本語</option><option value="ko-KR">한국어</option></select></label></div>
+<p class="sub" data-i18n="webSub"></p>
+<section>
+<h2 data-i18n="folders"></h2>
+<div class="row"><button id="source" data-i18n="source"></button><span class="path" id="srcName">尚未选择</span></div>
+<div class="row"><button id="dest" data-i18n="destination"></button><span class="path" id="dstName">尚未选择</span></div>
+<div class="row"><label><input type="checkbox" id="recursive"> <span data-i18n="recursive"></span></label></div>
+<p class="note" data-i18n="formats"></p>
+<div class="row"><button class="primary" id="scan" data-i18n="scan" disabled></button><button id="run" data-i18n="convert" disabled></button><button id="stop" data-i18n="stop" disabled></button></div>
+</section>
+<section>
+<h2 data-i18n="previewTitle"></h2>
+<div class="stats"><div class="metric"><span data-i18n="ready"></span><strong id="valid">0</strong></div><div class="metric"><span data-i18n="conflicts"></span><strong id="conflict">0</strong></div><div class="metric"><span data-i18n="ignored"></span><strong id="ignored">0</strong></div></div>
+<table><thead><tr><th data-i18n="original"></th><th data-i18n="output"></th><th data-i18n="uid"></th></tr></thead><tbody id="preview"><tr><td colspan="3">扫描后显示前 20 项</td></tr></tbody></table>
+<p class="note" id="previewNote"></p>
+</section>
+<section>
+<h2 data-i18n="progress"></h2>
+<progress id="progress" value="0" max="1"></progress><p id="status" role="status">等待选择文件夹。</p>
+<pre id="log" hidden></pre>
+</section>
+<footer><code>2002049853.webp → face_2002049853.png</code><br><code>r-2002718839.webp → face_r-2002718839.png</code><p data-i18n="webFooter"></p></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const languages=["zh-CN","en-US","ja-JP","ko-KR"];
+const strings={"app":["FM 头像批量转换工具","FM Face Converter","FM 顔写真一括変換ツール","FM 얼굴 사진 일괄 변환 도구"],"title":["FM 头像批量转换","FM Face Converter","FM 顔写真一括変換","FM 얼굴 사진 일괄 변환"],"subtitle":["将头像转换为 face_UID.png，保留 r- 前缀，并生成 config.xml","Convert to face_UID.png, keep r- prefixes and generate config.xml","face_UID.png に変換し、r- を維持して config.xml を生成","face_UID.png로 변환하고 r- 접두사를 유지하며 config.xml 생성"],"source":["头像来源","Source folder","画像フォルダー","원본 폴더"],"destination":["输出目录","Output folder","出力フォルダー","출력 폴더"],"browse":["浏览…","Browse…","参照…","찾아보기…"],"notselected":["尚未选择","Not selected","未選択","선택되지 않음"],"emptyfolder":["选择独立的空文件夹","Choose a separate empty folder","別の空フォルダーを選択","별도의 빈 폴더 선택"],"recursive":["扫描子文件夹","Include subfolders","サブフォルダーも検索","하위 폴더 포함"],"scan":["扫描并预览","Scan / Preview","検索・プレビュー","검색 및 미리보기"],"convert":["开始转换","Convert","変換開始","변환 시작"],"stop":["停止","Stop","停止","중지"],"open":["打开输出","Open output","出力先を開く","출력 폴더 열기"],"stats":["可转换 {0:N0} · 冲突跳过 {1:N0} · 忽略 {2:N0}","Ready {0:N0} · Conflicts {1:N0} · Ignored {2:N0}","変換可能 {0:N0} · 重複 {1:N0} · 除外 {2:N0}","변환 가능 {0:N0} · 충돌 {1:N0} · 제외 {2:N0}"],"original":["原文件","Original file","元ファイル","원본 파일"],"output":["输出名","Output filename","出力ファイル名","출력 파일명"],"uid":["游戏 UID","Game UID","ゲーム UID","게임 UID"],"waiting":["等待选择目录。","Choose a source and an output folder.","フォルダーを選択してください。","원본 및 출력 폴더를 선택하세요."],"footer":["原图不覆盖 · 保留原尺寸 · 同 UID 冲突跳过 · 仅成功项写入 XML","Originals preserved · Original dimensions · Duplicate UIDs skipped · XML lists successful files","元画像を保持 · 元のサイズを維持 · 重複 UID を除外 · 成功分のみ XML に記録","원본 보존 · 원래 크기 유지 · 중복 UID 제외 · 성공 항목만 XML에 기록"],"chooseSource":["请选择包含头像的目录","Choose the folder containing face images","顔写真のフォルダーを選択してください","얼굴 사진이 있는 폴더를 선택하세요"],"chooseDest":["请选择或新建空的输出目录","Choose or create an empty output folder","空の出力フォルダーを選択または作成してください","빈 출력 폴더를 선택하거나 새로 만드세요"],"rescan":["请扫描来源目录。","Scan the source folder.","画像フォルダーを検索してください。","원본 폴더를 검색하세요."],"scanning":["正在扫描…","Scanning…","検索中…","검색 중…"],"scanDone":["扫描完成。预览显示前 {0:N0} 项。","Scan finished. Preview shows the first {0:N0} items.","検索完了。先頭 {0:N0} 件を表示しています。","검색 완료. 처음 {0:N0}개 항목을 표시합니다."],"scanFail":["扫描失败：{0}","Scan failed: {0}","検索失敗：{0}","검색 실패: {0}"],"checkOutput":["输出目录检查","Check output folder","出力フォルダーの確認","출력 폴더 확인"],"outputInside":["输出目录不能与来源相同，也不能位于来源目录内。","The output folder must be separate from and outside the source folder.","出力先を元フォルダーと同じ場所やその配下に指定できません。","출력 폴더는 원본 폴더와 같거나 그 하위에 있을 수 없습니다."],"outputMissing":["输出目录不存在。","The output folder does not exist.","出力フォルダーが存在しません。","출력 폴더가 존재하지 않습니다."],"outputNotEmpty":["输出目录不为空。请选择新的空文件夹，防止覆盖已有文件。","The output folder is not empty. Choose an empty folder to avoid overwriting existing files.","出力フォルダーが空ではありません。上書きを避けるため空のフォルダーを選択してください。","출력 폴더가 비어 있지 않습니다. 기존 파일을 덮어쓰지 않도록 빈 폴더를 선택하세요."],"noFrame":["图片没有可解码的帧。","The image has no decodable frames.","画像にデコード可能なフレームがありません。","이미지에 디코딩 가능한 프레임이 없습니다."],"conflict":["UID 冲突 {0}：{1}","UID conflict {0}: {1}","UID の重複 {0}：{1}","UID 충돌 {0}: {1}"],"converting":["正在转换…","Converting…","変換中…","변환 중…"],"stopping":["正在完成当前图片，随后停止…","Finishing the current image before stopping…","現在の画像を処理してから停止します…","현재 이미지를 처리한 후 중지합니다…"],"processing":["已处理 {0:N0}/{1:N0}，成功 {2:N0}，失败 {3:N0}","Processed {0:N0}/{1:N0} · Succeeded {2:N0} · Failed {3:N0}","処理済み {0:N0}/{1:N0} · 成功 {2:N0} · 失敗 {3:N0}","처리 {0:N0}/{1:N0} · 성공 {2:N0} · 실패 {3:N0}"],"done":["转换完成。","Conversion finished.","変換完了。","변환 완료."],"stopped":["已停止。","Stopped.","停止しました。","중지되었습니다."],"result":["{0} 成功 {1:N0}，失败 {2:N0}，未处理 {3:N0}。","{0} Succeeded {1:N0} · Failed {2:N0} · Remaining {3:N0}.","{0} 成功 {1:N0} · 失敗 {2:N0} · 未処理 {3:N0}。","{0} 성공 {1:N0} · 실패 {2:N0} · 미처리 {3:N0}."],"xmlDone":["已生成 config.xml（{0:N0} 条记录）。","Created config.xml ({0:N0} mappings).","config.xml を生成しました（{0:N0} 件）。","config.xml을 생성했습니다({0:N0}개 매핑)."],"xmlNone":["没有成功转换的头像，未生成 XML。","No successful conversions; XML was not created.","変換に成功した画像がないため、XML は生成されませんでした。","변환에 성공한 사진이 없어 XML을 생성하지 않았습니다."],"moreErrors":["其余错误未显示。","Additional errors are not shown.","その他のエラーは表示していません。","나머지 오류는 표시되지 않습니다."],"processStopped":["处理停止：{0}","Processing stopped: {0}","処理が停止しました：{0}","처리 중단: {0}"],"checkXml":["已输出 {0:N0} 张；请检查 XML 是否成功生成。","Saved {0:N0} images; check whether XML was generated.","{0:N0} 件出力済みです。XML が生成されたか確認してください。","{0:N0}개 이미지를 저장했습니다. XML이 생성되었는지 확인하세요."],"busyClose":["任务正在运行，请先停止并等待当前操作结束。","A task is running. Stop it and wait for the current operation to finish.","処理中です。停止して現在の操作が終わるまでお待ちください。","작업 진행 중입니다. 중지한 후 현재 작업이 끝날 때까지 기다리세요."],"prefsFail":["语言设置无法保存，下次启动时会重新询问。","The language setting could not be saved. You will be asked again next time.","言語設定を保存できませんでした。次回起動時に再度選択します。","언어 설정을 저장하지 못했습니다. 다음 실행 시 다시 선택해야 합니다."],"language":["语言","Language","言語","언어"],"webSub":["统一为 face_UID.png 并生成 config.xml。处理全程在本地，原文件不会被修改。","Convert to face_UID.png and generate config.xml. All processing is local; originals are not modified.","face_UID.png に変換し config.xml を生成します。すべてローカルで処理し、元ファイルは変更しません。","face_UID.png로 변환하고 config.xml을 생성합니다. 모든 처리는 로컬에서 진행되며 원본 파일은 변경되지 않습니다."],"folders":["选择文件夹","Select folders","フォルダーを選択","폴더 선택"],"formats":["支持数字、r-数字、face_数字和 face_r-数字，以及 WEBP、PNG、JPG、JPEG、BMP。请选择独立的空输出文件夹。","Supports numeric, r-number, face_number and face_r-number filenames in WEBP, PNG, JPG, JPEG or BMP. Choose a separate empty output folder.","数字、r-数字、face_数字、face_r-数字の名前と WEBP、PNG、JPG、JPEG、BMP に対応します。別の空の出力フォルダーを選択してください。","숫자, r-숫자, face_숫자, face_r-숫자 이름 및 WEBP, PNG, JPG, JPEG, BMP를 지원합니다. 별도의 빈 출력 폴더를 선택하세요."],"previewTitle":["待处理头像","Face images to process","処理対象の顔写真","처리할 얼굴 사진"],"ready":["可转换","Ready","変換可能","변환 가능"],"conflicts":["重复 UID（跳过）","Duplicate UID (skipped)","重複 UID（除外）","중복 UID(제외)"],"ignored":["其他文件（忽略）","Other files (ignored)","その他のファイル（除外）","기타 파일(제외)"],"progress":["处理进度","Progress","処理状況","처리 진행 상황"],"webFooter":["保留 r- 前缀，普通 UID 与再生球员 UID 独立处理。保持原始尺寸。请用桌面版 Chrome 或 Edge 打开本文件。","Keeps r- and treats regular and regen UIDs separately. Preserves original dimensions. Open in desktop Chrome or Edge.","r- を維持し、通常 UID と再生成選手 UID を区別します。元のサイズを保持します。デスクトップ版 Chrome または Edge で開いてください。","r-를 유지하며 일반 UID와 생성 선수 UID를 구분합니다. 원본 크기를 유지합니다. 데스크톱 Chrome 또는 Edge에서 열어 주세요."],"previewEmpty":["扫描后显示前 20 项。","The first 20 items appear after scanning.","検索後、先頭20件を表示します。","검색 후 처음 20개 항목을 표시합니다."],"previewCount":["显示 {0} / {1} 项。","Showing {0} / {1} items.","{0} / {1} 件を表示。","{0} / {1}개 항목 표시."],"noReady":["没有可转换的头像。","No convertible images found.","変換可能な画像がありません。","변환할 수 있는 이미지가 없습니다."],"selectedSource":["已选择来源文件夹。","Source folder selected.","画像フォルダーを選択しました。","원본 폴더를 선택했습니다."],"selectedDest":["已选择输出文件夹。","Output folder selected.","出力フォルダーを選択しました。","출력 폴더를 선택했습니다."],"selectFail":["选择失败：{0}","Selection failed: {0}","選択失敗：{0}","선택 실패: {0}"],"moreConflicts":["其余冲突未显示。","Additional conflicts are not shown.","その他の重複は表示していません。","나머지 충돌은 표시되지 않습니다."],"scanConflict":["扫描完成。重复 UID 已排除，可手动保留正确头像后重新扫描。","Scan finished. Duplicate UIDs were excluded; keep the correct image manually and rescan if needed.","検索完了。重複 UID を除外しました。必要に応じて正しい画像だけを残して再検索してください。","검색 완료. 중복 UID를 제외했습니다. 필요한 경우 올바른 사진만 남기고 다시 검색하세요."],"scanReady":["扫描完成。请选择输出文件夹并开始转换。","Scan finished. Choose an output folder and start conversion.","検索完了。出力フォルダーを選択して変換を開始してください。","검색 완료. 출력 폴더를 선택하고 변환을 시작하세요."],"canvasFail":["无法创建图像画布。","Unable to create image canvas.","画像キャンバスを作成できません。","이미지 캔버스를 만들 수 없습니다."],"pngFail":["PNG 编码失败。","PNG encoding failed.","PNG エンコードに失敗しました。","PNG 인코딩 실패."],"unsupported":["此浏览器不支持本地文件夹写入，请用桌面版 Chrome 或 Edge 打开。","Local folder writing is unavailable. Open in desktop Chrome or Microsoft Edge.","ローカルフォルダーに書き込めません。デスクトップ版 Chrome または Edge で開いてください。","로컬 폴더 쓰기가 지원되지 않습니다. 데스크톱 Chrome 또는 Edge에서 열어 주세요."]};
+let locale="en-US";
+try{const pref=localStorage.getItem("fm-face-converter-language");const prefix=(navigator.language||"en").slice(0,2);locale=languages.includes(pref)?pref:languages.find(x=>x.startsWith(prefix))||"en-US"}catch{}
+function t(key,...args){return strings[key][languages.indexOf(locale)].replace(/\{(\d+)(?::N0)?\}/g,(_,i)=>String(args[Number(i)]))}
+
+const state={source:null,dest:null,plan:null,busy:false,cancel:false};
+const SUPPORTED=/^(?:face_)?(r-)?(\d+)\.(webp|png|jpe?g|bmp)$/i;
+function parseName(name){
+  const m=SUPPORTED.exec(name);
+  if(!m)return null;
+  const uid=(m[1]?'r-':'')+m[2].replace(/^0+(?=\d)/,'');
+  return {uid,filename:'face_'+uid+'.png'};
+}
+function compareUID(a,b){
+  const ar=a.startsWith('r-'),br=b.startsWith('r-');
+  if(ar!==br)return ar?1:-1;
+  const an=ar?a.slice(2):a,bn=br?b.slice(2):b;
+  return an.length-bn.length||an.localeCompare(bn);
+}
+function xmlFor(uids){
+  const records=uids.slice().sort(compareUID);
+  return '<record>\n  <boolean id="preload" value="false"/>\n  <boolean id="amap" value="false"/>\n  <list id="maps">\n'+
+    records.map(uid=>'    <record from="face_'+uid+'" to="graphics/pictures/person/'+uid+'/portrait"/>\n').join('')+'  </list>\n</record>\n';
+}
+async function scanDirectory(root,recursive){
+  const groups=new Map();let ignored=0;
+  async function walk(dir,prefix){
+    for await(const h of dir.values()){
+      if(h.kind==='directory'){if(recursive)await walk(h,prefix+h.name+'/');continue;}
+      const parsed=parseName(h.name);
+      if(!parsed){ignored++;continue;}
+      const item={...parsed,handle:h,path:prefix+h.name};
+      if(!groups.has(item.uid))groups.set(item.uid,[]);
+      groups.get(item.uid).push(item);
+    }
+  }
+  await walk(root,'');
+  const items=[],conflicts=[];
+  for(const group of groups.values()){
+    if(group.length===1)items.push(group[0]);else conflicts.push(group);
+  }
+  items.sort((a,b)=>compareUID(a.uid,b.uid));
+  return {items,conflicts,ignored};
+}
+function setStatus(msg,error=false){$('status').textContent=msg;$('status').className=error?'error':''}
+function setLog(lines){$('log').hidden=!lines.length;$('log').textContent=lines.join('\n')}
+function updateControls(){
+  $('source').disabled=$('dest').disabled=state.busy||typeof window.showDirectoryPicker!=='function';$('recursive').disabled=$('language').disabled=state.busy;
+  $('scan').disabled=state.busy||!state.source;
+  $('run').disabled=state.busy||!state.dest||!state.plan||!state.plan.items.length;
+  $('stop').disabled=!state.busy||!state.plan;
+}
+function invalidate(){
+  state.plan=null;$('valid').textContent=$('conflict').textContent=$('ignored').textContent='0';
+  $('preview').replaceChildren();const tr=document.createElement('tr'),td=document.createElement('td');
+  td.colSpan=3;td.textContent=t('previewEmpty');tr.append(td);$('preview').append(tr);$('previewNote').textContent='';setLog([]);updateControls();
+}
+async function choose(type){
+  try{
+    const dir=await window.showDirectoryPicker({mode:type==='source'?'read':'readwrite'});
+    state[type]=dir;$(type==='source'?'srcName':'dstName').textContent=dir.name;
+    if(type==='source')invalidate();
+    setStatus(t(type==='source'?'selectedSource':'selectedDest'));
+    updateControls();
+  }catch(e){if(e.name!=='AbortError')setStatus(t('selectFail',e.message),true)}
+}
+async function doScan(){
+  state.busy=true;state.plan=null;updateControls();setStatus(t('scanning'));
+  try{
+    state.plan=await scanDirectory(state.source,$('recursive').checked);const p=state.plan;
+    $('valid').textContent=p.items.length;$('conflict').textContent=p.conflicts.reduce((n,g)=>n+g.length,0);$('ignored').textContent=p.ignored;
+    $('preview').replaceChildren();
+    for(const item of p.items.slice(0,20)){
+      const tr=document.createElement('tr');
+      for(const value of [item.path,item.filename,item.uid]){const td=document.createElement('td');td.textContent=value;tr.append(td)}
+      $('preview').append(tr);
+    }
+    $('previewNote').textContent=p.items.length?t('previewCount',Math.min(20,p.items.length),p.items.length):t('noReady');
+    setLog(p.conflicts.slice(0,100).map(g=>t('conflict',g[0].uid,g.map(i=>i.path).join(', '))).concat(p.conflicts.length>100?[t('moreConflicts')]:[]));
+    setStatus(t(p.conflicts.length?'scanConflict':'scanReady'));
+  }catch(e){setStatus(t('scanFail',e.message),true)}
+  finally{state.busy=false;updateControls()}
+}
+async function ensureEmpty(dir){
+  for await(const _ of dir.values())throw new Error(t('outputNotEmpty'));
+}
+async function writeFile(dir,name,data){
+  const file=await dir.getFileHandle(name,{create:true});
+  let writer;
+  try{writer=await file.createWritable();await writer.write(data);await writer.close();}
+  catch(e){if(writer)try{await writer.abort()}catch{};try{await dir.removeEntry(name)}catch{};throw e}
+}
+async function pngFrom(file){
+  // Decode image then encode a real PNG; canvas preserves transparency and dimensions.
+  const bmp=await createImageBitmap(file);
+  try{
+    const canvas=document.createElement('canvas');canvas.width=bmp.width;canvas.height=bmp.height;
+    const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)throw new Error(t('canvasFail'));
+    ctx.drawImage(bmp,0,0);
+    const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error(t('pngFail'))),'image/png'));
+    canvas.width=canvas.height=1;
+    return blob;
+  }finally{bmp.close()}
+}
+async function doRun(){
+  const items=state.plan.items;state.busy=true;state.cancel=false;updateControls();let completed=0;const success=[],errors=[];
+  $('progress').max=items.length;$('progress').value=0;
+  try{
+    if(await state.source.isSameEntry(state.dest))throw new Error(t('outputInside'));
+    // Disallow nested output so a recursive re-scan cannot ingest its own output.
+    if(await state.source.resolve(state.dest)!==null)throw new Error(t('outputInside'));
+    await ensureEmpty(state.dest);
+    for(const item of items){
+      if(state.cancel)break;
+      try{const file=await item.handle.getFile();const png=await pngFrom(file);await writeFile(state.dest,item.filename,png);success.push(item.uid);}
+      catch(e){errors.push(item.path+': '+e.message);}
+      completed++;$('progress').value=completed;
+      if(completed===1||completed%10===0||completed===items.length)setStatus(t('processing',completed,items.length,success.length,errors.length));
+      if(completed%10===0)await new Promise(r=>setTimeout(r,0));
+    }
+    if(success.length)await writeFile(state.dest,'config.xml',xmlFor(success));
+    const notes=[];
+    if(state.plan.conflicts.length)notes.push(...state.plan.conflicts.slice(0,100).map(g=>t('conflict',g[0].uid,g.map(i=>i.path).join(', '))));
+    notes.push(...errors.slice(0,200));if(errors.length>200)notes.push(t('moreErrors'));
+    setLog(notes);
+    setStatus(t('result',t(state.cancel?'stopped':'done'),success.length,errors.length,items.length-completed)+'\n'+(success.length?t('xmlDone',success.length):t('xmlNone')),errors.length>0);
+  }catch(e){setStatus(t('processStopped',e.message)+'\n'+t('checkXml',success.length),true)}
+  finally{state.busy=false;updateControls()}
+}
+$('source').onclick=()=>choose('source');$('dest').onclick=()=>choose('dest');
+$('recursive').onchange=invalidate;$('scan').onclick=doScan;$('run').onclick=doRun;
+$('stop').onclick=()=>{state.cancel=true;$('stop').disabled=true;setStatus(t('stopping'))};
+function applyLanguage(code){if(!languages.includes(code))return;locale=code;try{localStorage.setItem('fm-face-converter-language',locale)}catch{}document.documentElement.lang=locale;document.title=t('app');$('language').value=locale;for(const el of document.querySelectorAll('[data-i18n]'))el.textContent=t(el.dataset.i18n);$('srcName').textContent=state.source?state.source.name:t('notselected');$('dstName').textContent=state.dest?state.dest.name:t('notselected');invalidate();setStatus(t(typeof window.showDirectoryPicker==='function'?'waiting':'unsupported'),typeof window.showDirectoryPicker!=='function');updateControls()}
+$('language').onchange=()=>applyLanguage($('language').value);applyLanguage(locale);
+</script>
+</body>
+</html>
