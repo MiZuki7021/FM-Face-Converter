@@ -1,13 +1,15 @@
-# FM Face Converter v1.1.0
+# FM Face Converter v1.2.0 — Multilingual Edition
 
-首个 Windows 桌面版发布。
+- 简体中文、English、日本語、한국어
+- 首次启动语言选择窗口，保存首选语言，下次启动自动加载。
+- 主界面右上角可以切换语言（运行任务时禁止切换）。
+- 本地化主界面、提示、扫描预览、进度和转换日志。
+- 保留原版 PNG 转换、r- UID 命名、重复检测及 config.xml 生成功能。
 
-- 离线批量将 WebP、JPG、PNG、BMP 转为真正的 PNG。
-- 普通 UID 与 r- UID 独立映射（例如 face_r-2002718839.png）。
-- 自动生成 config.xml。
-- 来源及输出目录选择、预览、子目录扫描、冲突跳过、进度及停止功能。
-- 原始头像文件不修改，防止输出覆盖。
+English, Japanese and Korean translations are now available alongside Simplified Chinese. Select your language on first launch; preferences are remembered. Switch languages from the top-right menu at any time between jobs.
 
-Windows 10/11 · .NET Framework 4.x · 无需安装 · 原生 Windows 图像解码器
+初回起動時の言語選択と設定の保存、右上のメニューからの切り替えに対応しました。
 
-说明：EXE 未签名；WebP 解码需要系统支持。
+첫 실행 시 언어 선택 및 설정 저장, 오른쪽 위 메뉴에서 언어 전환을 지원합니다.
+
+Windows 10/11 · .NET Framework 4.x · Portable, unsigned executable · System WebP codec required

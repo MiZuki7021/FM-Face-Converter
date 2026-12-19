@@ -1,0 +1,26 @@
+name: Publish v1.2.0
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-v1.2.0.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Verify executable checksum
+        run: tr -d '\r' < SHA256SUMS.txt | sha256sum -c -
+      - name: Create release and upload executable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view v1.2.0 >/dev/null 2>&1; then
+            echo "Release v1.2.0 already exists; not overwriting."
+            exit 0
+          fi
+          gh release create v1.2.0 FM_Face_Converter.exe SHA256SUMS.txt --target "$GITHUB_SHA" --title "FM Face Converter v1.2.0 — Multilingual Edition" --notes-file RELEASE_NOTES.md

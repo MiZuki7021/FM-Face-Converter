@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
@@ -14,7 +14,8 @@ using System.Diagnostics;
 using System.Reflection;
 [assembly: AssemblyTitle("FM Face Converter")]
 [assembly: AssemblyDescription("Batch avatar conversion and XML mapping")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace FMFaceConverter {
     sealed class Entry {
@@ -61,7 +62,7 @@ namespace FMFaceConverter {
             foreach(var g in map) {
                 if(g.Value.Count==1)p.Items.Add(g.Value[0]);else{
                     p.ConflictCount+=g.Value.Count;
-                    if(p.Conflicts.Count<100)p.Conflicts.Add("UID 冲突 "+g.Key+"："+String.Join("、",g.Value.Select(e=>e.Relative)));
+                    if(p.Conflicts.Count<100)p.Conflicts.Add(L.T("conflict",g.Key,String.Join(", ",g.Value.Select(e=>e.Relative))));
                 }
             }
             p.Items.Sort((a,b)=>CompareUID(a.UID,b.UID));
@@ -70,9 +71,9 @@ namespace FMFaceConverter {
         public static string Normalize(string p){return System.IO.Path.GetFullPath(p).TrimEnd(System.IO.Path.DirectorySeparatorChar,System.IO.Path.AltDirectorySeparatorChar)+System.IO.Path.DirectorySeparatorChar;}
         public static void CheckOutput(string source,string dest) {
             var a=Normalize(source);var b=Normalize(dest);
-            if(b.StartsWith(a,StringComparison.OrdinalIgnoreCase))throw new IOException("输出目录不能与来源相同，也不能位于来源目录内。");
-            if(!Directory.Exists(dest))throw new IOException("输出目录不存在。");
-            if(Directory.EnumerateFileSystemEntries(dest).Any())throw new IOException("输出目录不为空。请选择新的空文件夹，防止覆盖已有文件。");
+            if(b.StartsWith(a,StringComparison.OrdinalIgnoreCase))throw new IOException(L.T("outputInside"));
+            if(!Directory.Exists(dest))throw new IOException(L.T("outputMissing"));
+            if(Directory.EnumerateFileSystemEntries(dest).Any())throw new IOException(L.T("outputNotEmpty"));
         }
         static void AtomicWrite(string path,Action<Stream> write) {
             var temp=path+".partial-"+Guid.NewGuid().ToString("N");
@@ -84,7 +85,7 @@ namespace FMFaceConverter {
         public static void ConvertPng(string from,string to) {
             using(var f=File.OpenRead(from)) {
                 var decoder=BitmapDecoder.Create(f,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
-                if(decoder.Frames.Count==0)throw new IOException("图片没有可解码的帧");
+                if(decoder.Frames.Count==0)throw new IOException(L.T("noFrame"));
                 var encoder=new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(decoder.Frames[0]));
                 AtomicWrite(to,stream=>encoder.Save(stream));
@@ -129,89 +130,203 @@ namespace FMFaceConverter {
             return 0;
         }
     }
+    static class L {
+        public static readonly string[] Codes={"zh-CN","en-US","ja-JP","ko-KR"};
+        public static readonly string[] Names={"简体中文","English","日本語","한국어"};
+        public static int Current=0;
+        static readonly Dictionary<string,string[]> Texts = new Dictionary<string,string[]>();
+        static L(){
+            string table=@"app|FM 头像批量转换工具|FM Face Converter|FM 顔写真一括変換ツール|FM 얼굴 사진 일괄 변환 도구
+title|FM 头像批量转换|FM Face Converter|FM 顔写真一括変換|FM 얼굴 사진 일괄 변환
+subtitle|将头像转换为 face_UID.png，保留 r- 前缀，并生成 config.xml|Convert to face_UID.png, keep r- prefixes and generate config.xml|face_UID.png に変換し、r- を維持して config.xml を生成|face_UID.png로 변환하고 r- 접두사를 유지하며 config.xml 생성
+source|头像来源|Source folder|画像フォルダー|원본 폴더
+destination|输出目录|Output folder|出力フォルダー|출력 폴더
+browse|浏览…|Browse…|参照…|찾아보기…
+notselected|尚未选择|Not selected|未選択|선택되지 않음
+emptyfolder|选择独立的空文件夹|Choose a separate empty folder|別の空フォルダーを選択|별도의 빈 폴더 선택
+recursive|扫描子文件夹|Include subfolders|サブフォルダーも検索|하위 폴더 포함
+scan|扫描并预览|Scan / Preview|検索・プレビュー|검색 및 미리보기
+convert|开始转换|Convert|変換開始|변환 시작
+stop|停止|Stop|停止|중지
+open|打开输出|Open output|出力先を開く|출력 폴더 열기
+stats|可转换 {0:N0} · 冲突跳过 {1:N0} · 忽略 {2:N0}|Ready {0:N0} · Conflicts {1:N0} · Ignored {2:N0}|変換可能 {0:N0} · 重複 {1:N0} · 除外 {2:N0}|변환 가능 {0:N0} · 충돌 {1:N0} · 제외 {2:N0}
+original|原文件|Original file|元ファイル|원본 파일
+output|输出名|Output filename|出力ファイル名|출력 파일명
+uid|游戏 UID|Game UID|ゲーム UID|게임 UID
+waiting|等待选择目录。|Choose a source and an output folder.|フォルダーを選択してください。|원본 및 출력 폴더를 선택하세요.
+footer|原图不覆盖 · 保留原尺寸 · 同 UID 冲突跳过 · 仅成功项写入 XML|Originals preserved · Original dimensions · Duplicate UIDs skipped · XML lists successful files|元画像を保持 · 元のサイズを維持 · 重複 UID を除外 · 成功分のみ XML に記録|원본 보존 · 원래 크기 유지 · 중복 UID 제외 · 성공 항목만 XML에 기록
+chooseSource|请选择包含头像的目录|Choose the folder containing face images|顔写真のフォルダーを選択してください|얼굴 사진이 있는 폴더를 선택하세요
+chooseDest|请选择或新建空的输出目录|Choose or create an empty output folder|空の出力フォルダーを選択または作成してください|빈 출력 폴더를 선택하거나 새로 만드세요
+rescan|请扫描来源目录。|Scan the source folder.|画像フォルダーを検索してください。|원본 폴더를 검색하세요.
+scanning|正在扫描…|Scanning…|検索中…|검색 중…
+scanDone|扫描完成。预览显示前 {0:N0} 项。|Scan finished. Preview shows the first {0:N0} items.|検索完了。先頭 {0:N0} 件を表示しています。|검색 완료. 처음 {0:N0}개 항목을 표시합니다.
+scanFail|扫描失败：{0}|Scan failed: {0}|検索失敗：{0}|검색 실패: {0}
+checkOutput|输出目录检查|Check output folder|出力フォルダーの確認|출력 폴더 확인
+outputInside|输出目录不能与来源相同，也不能位于来源目录内。|The output folder must be separate from and outside the source folder.|出力先を元フォルダーと同じ場所やその配下に指定できません。|출력 폴더는 원본 폴더와 같거나 그 하위에 있을 수 없습니다.
+outputMissing|输出目录不存在。|The output folder does not exist.|出力フォルダーが存在しません。|출력 폴더가 존재하지 않습니다.
+outputNotEmpty|输出目录不为空。请选择新的空文件夹，防止覆盖已有文件。|The output folder is not empty. Choose an empty folder to avoid overwriting existing files.|出力フォルダーが空ではありません。上書きを避けるため空のフォルダーを選択してください。|출력 폴더가 비어 있지 않습니다. 기존 파일을 덮어쓰지 않도록 빈 폴더를 선택하세요.
+noFrame|图片没有可解码的帧。|The image has no decodable frames.|画像にデコード可能なフレームがありません。|이미지에 디코딩 가능한 프레임이 없습니다.
+conflict|UID 冲突 {0}：{1}|UID conflict {0}: {1}|UID の重複 {0}：{1}|UID 충돌 {0}: {1}
+converting|正在转换…|Converting…|変換中…|변환 중…
+stopping|正在完成当前图片，随后停止…|Finishing the current image before stopping…|現在の画像を処理してから停止します…|현재 이미지를 처리한 후 중지합니다…
+processing|已处理 {0:N0}/{1:N0}，成功 {2:N0}，失败 {3:N0}|Processed {0:N0}/{1:N0} · Succeeded {2:N0} · Failed {3:N0}|処理済み {0:N0}/{1:N0} · 成功 {2:N0} · 失敗 {3:N0}|처리 {0:N0}/{1:N0} · 성공 {2:N0} · 실패 {3:N0}
+done|转换完成。|Conversion finished.|変換完了。|변환 완료.
+stopped|已停止。|Stopped.|停止しました。|중지되었습니다.
+result|{0} 成功 {1:N0}，失败 {2:N0}，未处理 {3:N0}。|{0} Succeeded {1:N0} · Failed {2:N0} · Remaining {3:N0}.|{0} 成功 {1:N0} · 失敗 {2:N0} · 未処理 {3:N0}。|{0} 성공 {1:N0} · 실패 {2:N0} · 미처리 {3:N0}.
+xmlDone|已生成 config.xml（{0:N0} 条记录）。|Created config.xml ({0:N0} mappings).|config.xml を生成しました（{0:N0} 件）。|config.xml을 생성했습니다({0:N0}개 매핑).
+xmlNone|没有成功转换的头像，未生成 XML。|No successful conversions; XML was not created.|変換に成功した画像がないため、XML は生成されませんでした。|변환에 성공한 사진이 없어 XML을 생성하지 않았습니다.
+moreErrors|其余错误未显示。|Additional errors are not shown.|その他のエラーは表示していません。|나머지 오류는 표시되지 않습니다.
+processStopped|处理停止：{0}|Processing stopped: {0}|処理が停止しました：{0}|처리 중단: {0}
+checkXml|已输出 {0:N0} 张；请检查 XML 是否成功生成。|Saved {0:N0} images; check whether XML was generated.|{0:N0} 件出力済みです。XML が生成されたか確認してください。|{0:N0}개 이미지를 저장했습니다. XML이 생성되었는지 확인하세요.
+busyClose|任务正在运行，请先停止并等待当前操作结束。|A task is running. Stop it and wait for the current operation to finish.|処理中です。停止して現在の操作が終わるまでお待ちください。|작업 진행 중입니다. 중지한 후 현재 작업이 끝날 때까지 기다리세요.
+prefsFail|语言设置无法保存，下次启动时会重新询问。|The language setting could not be saved. You will be asked again next time.|言語設定を保存できませんでした。次回起動時に再度選択します。|언어 설정을 저장하지 못했습니다. 다음 실행 시 다시 선택해야 합니다.
+language|语言|Language|言語|언어";
+            foreach(var line in table.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
+                var cells=line.Split('|');if(cells.Length!=5||cells.Skip(1).Any(String.IsNullOrWhiteSpace))throw new Exception("Invalid translation: "+cells[0]);
+                Texts.Add(cells[0],cells.Skip(1).ToArray());
+            }
+        }
+        public static string T(string key,params object[] args){
+            var template=Texts[key][Current];
+            return args.Length==0?template:String.Format(System.Globalization.CultureInfo.GetCultureInfo(Codes[Current]),template,args);
+        }
+        public static int Find(string code){return Array.FindIndex(Codes,c=>String.Equals(c,code,StringComparison.OrdinalIgnoreCase));}
+        public static string SettingsPath {get{return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FMFaceConverter","language.txt");}}
+        public static int Load(string path){try{return Find(File.ReadAllText(path).Trim());}catch{return -1;}}
+        public static bool Save(string path,int language){try{Directory.CreateDirectory(Path.GetDirectoryName(path));File.WriteAllText(path,Codes[language],new UTF8Encoding(false));return true;}catch{return false;}}
+        public static void ValidateAll(){
+            foreach(var key in Texts.Keys)foreach(var v in Texts[key]){
+                if(String.IsNullOrWhiteSpace(v))throw new Exception("Missing translation: "+key);
+                String.Format(v, 1,2,3,4);
+            }
+        }
+    }
+    sealed class LanguageDialog:Form {
+        public int SelectedLanguage=-1;
+        public LanguageDialog(){
+            Text="Select language / 选择语言 / 言語選択 / 언어 선택";
+            Font=new Font("Segoe UI",11F);StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MinimizeBox=false;MaximizeBox=false;ClientSize=new Size(460,300);BackColor=Color.FromArgb(244,247,249);
+            var panel=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(22),RowCount=6,ColumnCount=1};
+            panel.RowStyles.Add(new RowStyle(SizeType.Absolute,43));panel.RowStyles.Add(new RowStyle(SizeType.Absolute,33));
+            for(int i=0;i<4;i++)panel.RowStyles.Add(new RowStyle(SizeType.Percent,25));
+            panel.Controls.Add(new Label{Text="FM Face Converter",Font=new Font("Segoe UI",18F,FontStyle.Bold),Dock=DockStyle.Fill},0,0);
+            panel.Controls.Add(new Label{Text="选择语言 · Select language · 言語選択 · 언어 선택",Dock=DockStyle.Fill,Font=new Font("Segoe UI",10F)},0,1);
+            for(int i=0;i<L.Names.Length;i++){
+                int n=i;
+                var b=new Button{Text=L.Names[i],Dock=DockStyle.Fill,BackColor=Color.White,FlatStyle=FlatStyle.Flat,Margin=new Padding(0,3,0,3),Font=new Font("Segoe UI",11F,FontStyle.Bold)};
+                b.FlatAppearance.BorderColor=Color.FromArgb(203,213,221);
+                b.Click+=(s,e)=>{SelectedLanguage=n;DialogResult=DialogResult.OK;Close();};
+                panel.Controls.Add(b,0,i+2);
+            }
+            Controls.Add(panel);
+        }
+    }
     class MainForm:Form {
         TextBox src=new TextBox(),dst=new TextBox(),log=new TextBox();
         Button pickSrc=new Button(),pickDst=new Button(),scan=new Button(),start=new Button(),cancel=new Button(),open=new Button();
-        CheckBox recursive=new CheckBox();
+        CheckBox recursive=new CheckBox(); ComboBox language=new ComboBox();
         DataGridView preview=new DataGridView();
-        Label stats=new Label(),status=new Label();
+        Label stats=new Label(),status=new Label(),title=new Label(),subtitle=new Label(),sourceLabel=new Label(),destLabel=new Label(),footer=new Label();
         ProgressBar progress=new ProgressBar();
         string source,dest; Plan plan;bool busy;CancellationTokenSource cts;
+        readonly string prefs;
         readonly Color green=Color.FromArgb(22,104,83), ink=Color.FromArgb(28,45,57), muted=Color.FromArgb(84,102,118);
-        public MainForm() {
-            Text="FM 头像批量转换工具";StartPosition=FormStartPosition.CenterScreen;Size=new Size(920,720);MinimumSize=new Size(780,660);
-            Font=new Font("Microsoft YaHei UI",10F);BackColor=Color.FromArgb(244,247,249);ForeColor=ink;
+        public MainForm(string settingsPath) {
+            prefs=settingsPath;StartPosition=FormStartPosition.CenterScreen;Size=new Size(990,740);MinimumSize=new Size(910,680);
+            Font=new Font("Segoe UI",10F);BackColor=Color.FromArgb(244,247,249);ForeColor=ink;AutoScaleMode=AutoScaleMode.Font;
             var main=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=8,Padding=new Padding(18),BackColor=BackColor};
-            main.RowStyles.Add(new RowStyle(SizeType.Absolute,64));main.RowStyles.Add(new RowStyle(SizeType.Absolute,91));main.RowStyles.Add(new RowStyle(SizeType.Absolute,44));main.RowStyles.Add(new RowStyle(SizeType.Absolute,32));main.RowStyles.Add(new RowStyle(SizeType.Percent,60));main.RowStyles.Add(new RowStyle(SizeType.Absolute,52));main.RowStyles.Add(new RowStyle(SizeType.Percent,40));main.RowStyles.Add(new RowStyle(SizeType.Absolute,38));
+            main.RowStyles.Add(new RowStyle(SizeType.Absolute,90));main.RowStyles.Add(new RowStyle(SizeType.Absolute,91));main.RowStyles.Add(new RowStyle(SizeType.Absolute,44));main.RowStyles.Add(new RowStyle(SizeType.Absolute,32));main.RowStyles.Add(new RowStyle(SizeType.Percent,60));main.RowStyles.Add(new RowStyle(SizeType.Absolute,52));main.RowStyles.Add(new RowStyle(SizeType.Percent,40));main.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
             Controls.Add(main);
-            var title=new Label{Text="FM 头像批量转换",Font=new Font(Font.FontFamily,20F,FontStyle.Bold),AutoSize=true,Location=new Point(0,0)};
-            var sub=new Label{Text="将头像转换为 face_UID.png，保留 r- 前缀，并生成 config.xml",ForeColor=muted,AutoSize=true,Location=new Point(2,38)};
-            var header=new Panel{Dock=DockStyle.Fill};header.Controls.Add(title);header.Controls.Add(sub);main.Controls.Add(header,0,0);
+            var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=2};header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,160));header.RowStyles.Add(new RowStyle(SizeType.Absolute,44));header.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            title.Font=new Font(Font.FontFamily,20F,FontStyle.Bold);title.Dock=DockStyle.Fill;title.TextAlign=ContentAlignment.MiddleLeft;
+            subtitle.Dock=DockStyle.Fill;subtitle.ForeColor=muted;subtitle.TextAlign=ContentAlignment.MiddleLeft;
+            language.DropDownStyle=ComboBoxStyle.DropDownList;language.Items.AddRange(L.Names);language.SelectedIndex=L.Current;language.Dock=DockStyle.Top;language.Margin=new Padding(4,6,1,0);
+            header.Controls.Add(title,0,0);header.Controls.Add(language,1,0);header.Controls.Add(subtitle,0,1);header.SetColumnSpan(subtitle,2);main.Controls.Add(header,0,0);
             var paths=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=2,BackColor=Color.White,Padding=new Padding(8)};
-            paths.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));paths.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));paths.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));paths.RowStyles.Add(new RowStyle(SizeType.Percent,50));paths.RowStyles.Add(new RowStyle(SizeType.Percent,50));
+            paths.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,126));paths.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));paths.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,116));paths.RowStyles.Add(new RowStyle(SizeType.Percent,50));paths.RowStyles.Add(new RowStyle(SizeType.Percent,50));
             src.ReadOnly=dst.ReadOnly=true;src.Dock=dst.Dock=DockStyle.Fill;src.Margin=dst.Margin=new Padding(3,5,4,3);
-            src.Text="尚未选择";dst.Text="选择独立的空文件夹";
-            StyleButton(pickSrc,"浏览…",false);StyleButton(pickDst,"浏览…",false);pickSrc.Dock=pickDst.Dock=DockStyle.Fill;
-            paths.Controls.Add(new Label{Text="头像来源",TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},0,0);
-            paths.Controls.Add(src,1,0);paths.Controls.Add(pickSrc,2,0);
-            paths.Controls.Add(new Label{Text="输出目录",TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill},0,1);
-            paths.Controls.Add(dst,1,1);paths.Controls.Add(pickDst,2,1);main.Controls.Add(paths,0,1);
+            StyleButton(pickSrc,false);StyleButton(pickDst,false);pickSrc.Dock=pickDst.Dock=DockStyle.Fill;
+            sourceLabel.Dock=destLabel.Dock=DockStyle.Fill;sourceLabel.TextAlign=destLabel.TextAlign=ContentAlignment.MiddleLeft;
+            paths.Controls.Add(sourceLabel,0,0);paths.Controls.Add(src,1,0);paths.Controls.Add(pickSrc,2,0);
+            paths.Controls.Add(destLabel,0,1);paths.Controls.Add(dst,1,1);paths.Controls.Add(pickDst,2,1);main.Controls.Add(paths,0,1);
             var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.LeftToRight,WrapContents=false,Padding=new Padding(0,4,0,0)};
-            recursive.Text="扫描子文件夹";recursive.AutoSize=true;recursive.Margin=new Padding(1,8,16,3);
-            StyleButton(scan,"扫描并预览",false);StyleButton(start,"开始转换",true);StyleButton(cancel,"停止",false);StyleButton(open,"打开输出",false);
+            recursive.AutoSize=true;recursive.Margin=new Padding(1,8,16,3);
+            StyleButton(scan,false);StyleButton(start,true);StyleButton(cancel,false);StyleButton(open,false);
             actions.Controls.AddRange(new Control[]{recursive,scan,start,cancel,open});main.Controls.Add(actions,0,2);
-            stats.Text="可转换 0    |    冲突跳过 0    |    忽略 0";stats.Dock=DockStyle.Fill;stats.TextAlign=ContentAlignment.MiddleLeft;stats.Font=new Font(Font.FontFamily,10F,FontStyle.Bold);main.Controls.Add(stats,0,3);
-            preview.Dock=DockStyle.Fill;preview.BackgroundColor=Color.White;preview.BorderStyle=BorderStyle.FixedSingle;preview.RowHeadersVisible=false;preview.AllowUserToAddRows=false;preview.AllowUserToDeleteRows=false;preview.ReadOnly=true;preview.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;preview.SelectionMode=DataGridViewSelectionMode.FullRowSelect;preview.MultiSelect=false;preview.ColumnHeadersHeight=32;preview.RowTemplate.Height=29;preview.Columns.Add("from","原文件");preview.Columns.Add("to","输出名");preview.Columns.Add("uid","游戏 UID");preview.Columns[0].FillWeight=43;preview.Columns[1].FillWeight=36;preview.Columns[2].FillWeight=21;main.Controls.Add(preview,0,4);
-            var bar=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1};bar.RowStyles.Add(new RowStyle(SizeType.Absolute,29));bar.RowStyles.Add(new RowStyle(SizeType.Percent,100));status.Dock=DockStyle.Fill;status.TextAlign=ContentAlignment.MiddleLeft;status.Text="等待选择目录。";progress.Dock=DockStyle.Fill;bar.Controls.Add(status,0,0);bar.Controls.Add(progress,0,1);main.Controls.Add(bar,0,5);
+            stats.Dock=DockStyle.Fill;stats.TextAlign=ContentAlignment.MiddleLeft;stats.Font=new Font(Font.FontFamily,10F,FontStyle.Bold);main.Controls.Add(stats,0,3);
+            preview.Dock=DockStyle.Fill;preview.BackgroundColor=Color.White;preview.BorderStyle=BorderStyle.FixedSingle;preview.RowHeadersVisible=false;preview.AllowUserToAddRows=false;preview.AllowUserToDeleteRows=false;preview.ReadOnly=true;preview.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;preview.SelectionMode=DataGridViewSelectionMode.FullRowSelect;preview.MultiSelect=false;preview.ColumnHeadersHeight=32;preview.RowTemplate.Height=29;preview.Columns.Add("from","");preview.Columns.Add("to","");preview.Columns.Add("uid","");preview.Columns[0].FillWeight=43;preview.Columns[1].FillWeight=36;preview.Columns[2].FillWeight=21;main.Controls.Add(preview,0,4);
+            var bar=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2,ColumnCount=1};bar.RowStyles.Add(new RowStyle(SizeType.Absolute,29));bar.RowStyles.Add(new RowStyle(SizeType.Percent,100));status.Dock=DockStyle.Fill;status.TextAlign=ContentAlignment.MiddleLeft;progress.Dock=DockStyle.Fill;bar.Controls.Add(status,0,0);bar.Controls.Add(progress,0,1);main.Controls.Add(bar,0,5);
             log.Dock=DockStyle.Fill;log.Multiline=true;log.ReadOnly=true;log.ScrollBars=ScrollBars.Both;log.WordWrap=false;log.BackColor=Color.White;main.Controls.Add(log,0,6);
-            var footer=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=muted,Text="原图不覆盖 · 保留原尺寸 · 同 UID 冲突先跳过 · 仅将成功转换的头像写入 XML"};main.Controls.Add(footer,0,7);
-            pickSrc.Click+=(s,e)=>Choose(true);pickDst.Click+=(s,e)=>Choose(false);recursive.CheckedChanged+=(s,e)=>ClearPlan();scan.Click+=async(s,e)=>await ScanAsync();start.Click+=async(s,e)=>await ConvertAsync();cancel.Click+=(s,e)=>{if(cts!=null){cts.Cancel();cancel.Enabled=false;status.Text="正在完成当前图片，随后停止…";}};
+            footer.Dock=DockStyle.Fill;footer.TextAlign=ContentAlignment.MiddleLeft;footer.ForeColor=muted;main.Controls.Add(footer,0,7);
+            pickSrc.Click+=(s,e)=>Choose(true);pickDst.Click+=(s,e)=>Choose(false);recursive.CheckedChanged+=(s,e)=>ClearPlan();scan.Click+=async(s,e)=>await ScanAsync();start.Click+=async(s,e)=>await ConvertAsync();cancel.Click+=(s,e)=>{if(cts!=null){cts.Cancel();cancel.Enabled=false;status.Text=L.T("stopping");}};
             open.Click+=(s,e)=>{if(Directory.Exists(dest))Process.Start("explorer.exe","\""+dest+"\"");};
-            FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show("任务正在运行，请先停止并等待当前操作结束。","FM 头像转换",MessageBoxButtons.OK,MessageBoxIcon.Information);}};
-            RefreshControls();
+            FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show(L.T("busyClose"),L.T("app"),MessageBoxButtons.OK,MessageBoxIcon.Information);}};
+            language.SelectedIndexChanged+=(s,e)=>{if(language.SelectedIndex<0)return;L.Current=language.SelectedIndex;ApplyLanguage();ClearPlan();if(!L.Save(prefs,L.Current))MessageBox.Show(L.T("prefsFail"),L.T("app"));};
+            ApplyLanguage();ClearPlan();
         }
-        void StyleButton(Button b,string text,bool primary){b.Text=text;b.AutoSize=false;b.Size=new Size(108,32);b.Margin=new Padding(3,2,3,2);b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderColor=Color.FromArgb(203,213,221);b.BackColor=primary?green:Color.White;b.ForeColor=primary?Color.White:ink;b.Cursor=Cursors.Hand;}
-        void Choose(bool isSource){using(var dlg=new FolderBrowserDialog{Description=isSource?"请选择包含头像的目录":"请选择或新建空的输出目录",ShowNewFolderButton=!isSource}){if(dlg.ShowDialog(this)==DialogResult.OK){if(isSource){source=dlg.SelectedPath;src.Text=source;ClearPlan();}else{dest=dlg.SelectedPath;dst.Text=dest;}RefreshControls();}}}
-        void ClearPlan(){plan=null;preview.Rows.Clear();stats.Text="可转换 0    |    冲突跳过 0    |    忽略 0";log.Clear();progress.Value=0;status.Text="请扫描来源目录。";RefreshControls();}
-        void RefreshControls(){pickSrc.Enabled=pickDst.Enabled=recursive.Enabled=!busy;scan.Enabled=!busy&&Directory.Exists(source);start.Enabled=!busy&&plan!=null&&plan.Items.Count>0&&Directory.Exists(dest);cancel.Enabled=cts!=null&&!cts.IsCancellationRequested;open.Enabled=!busy&&Directory.Exists(dest);}
+        void ApplyLanguage(){
+            Text=L.T("app");title.Text=L.T("title");subtitle.Text=L.T("subtitle");sourceLabel.Text=L.T("source");destLabel.Text=L.T("destination");
+            language.AccessibleName=L.T("language");pickSrc.Text=pickDst.Text=L.T("browse");
+            src.Text=source??L.T("notselected");dst.Text=dest??L.T("emptyfolder");recursive.Text=L.T("recursive");scan.Text=L.T("scan");start.Text=L.T("convert");cancel.Text=L.T("stop");open.Text=L.T("open");
+            preview.Columns[0].HeaderText=L.T("original");preview.Columns[1].HeaderText=L.T("output");preview.Columns[2].HeaderText=L.T("uid");footer.Text=L.T("footer");
+        }
+        void StyleButton(Button b,bool primary){b.AutoSize=false;b.Size=new Size(128,32);b.Margin=new Padding(3,2,3,2);b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderColor=Color.FromArgb(203,213,221);b.BackColor=primary?green:Color.White;b.ForeColor=primary?Color.White:ink;b.Cursor=Cursors.Hand;}
+        void Choose(bool isSource){using(var dlg=new FolderBrowserDialog{Description=L.T(isSource?"chooseSource":"chooseDest"),ShowNewFolderButton=!isSource}){if(dlg.ShowDialog(this)==DialogResult.OK){if(isSource){source=dlg.SelectedPath;src.Text=source;ClearPlan();}else{dest=dlg.SelectedPath;dst.Text=dest;}RefreshControls();}}}
+        void ClearPlan(){plan=null;preview.Rows.Clear();stats.Text=L.T("stats",0,0,0);log.Clear();progress.Value=0;status.Text=L.T(String.IsNullOrEmpty(source)?"waiting":"rescan");RefreshControls();}
+        void RefreshControls(){pickSrc.Enabled=pickDst.Enabled=recursive.Enabled=language.Enabled=!busy;scan.Enabled=!busy&&Directory.Exists(source);start.Enabled=!busy&&plan!=null&&plan.Items.Count>0&&Directory.Exists(dest);cancel.Enabled=cts!=null&&!cts.IsCancellationRequested;open.Enabled=!busy&&Directory.Exists(dest);}
         async Task ScanAsync(){
-            busy=true;plan=null;RefreshControls();status.Text="正在扫描…";preview.Rows.Clear();log.Clear();
-            try{var root=source;var recurse=recursive.Checked;plan=await Task.Run(()=>Engine.Scan(root,recurse));foreach(var e in plan.Items.Take(150))preview.Rows.Add(e.Relative,e.OutputName,e.UID);stats.Text=String.Format("可转换 {0:N0}    |    冲突跳过 {1:N0}    |    忽略 {2:N0}",plan.Items.Count,plan.ConflictCount,plan.Ignored);status.Text="扫描完成。预览显示前 "+Math.Min(150,plan.Items.Count)+" 项。";log.Text=String.Join(Environment.NewLine,plan.Conflicts);}
-            catch(Exception ex){status.Text="扫描失败："+ex.Message;}
+            busy=true;plan=null;RefreshControls();status.Text=L.T("scanning");preview.Rows.Clear();log.Clear();
+            try{var root=source;var recurse=recursive.Checked;plan=await Task.Run(()=>Engine.Scan(root,recurse));foreach(var e in plan.Items.Take(150))preview.Rows.Add(e.Relative,e.OutputName,e.UID);stats.Text=L.T("stats",plan.Items.Count,plan.ConflictCount,plan.Ignored);status.Text=L.T("scanDone",Math.Min(150,plan.Items.Count));log.Text=String.Join(Environment.NewLine,plan.Conflicts);}
+            catch(Exception ex){status.Text=L.T("scanFail",ex.Message);}
             finally{busy=false;RefreshControls();}
         }
         async Task ConvertAsync(){
-            try{Engine.CheckOutput(source,dest);}catch(Exception e){MessageBox.Show(e.Message,"输出目录检查",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+            try{Engine.CheckOutput(source,dest);}catch(Exception e){MessageBox.Show(e.Message,L.T("checkOutput"),MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
             busy=true;cts=new CancellationTokenSource();RefreshControls();var token=cts.Token;var current=plan;var output=dest;
-            progress.Minimum=0;progress.Maximum=Math.Max(1,current.Items.Count);progress.Value=0;status.Text="正在转换…";log.Text=String.Join(Environment.NewLine,current.Conflicts);
+            // Change the language only between jobs, not while background work uses localized messages.
+            progress.Minimum=0;progress.Maximum=Math.Max(1,current.Items.Count);progress.Value=0;status.Text=L.T("converting");log.Text=String.Join(Environment.NewLine,current.Conflicts);
             int processed=0,failed=0;var ok=new List<string>();var errors=new List<string>();
             try {
                 await Task.Run(()=>{
                     foreach(var item in current.Items){
                         if(token.IsCancellationRequested)break;
                         try{Engine.ConvertPng(item.Path,System.IO.Path.Combine(output,item.OutputName));ok.Add(item.UID);}
-                        catch(Exception ex){failed++;if(errors.Count<200)errors.Add(item.Relative+"："+ex.Message);}
+                        catch(Exception ex){failed++;if(errors.Count<200)errors.Add(item.Relative+": "+ex.Message);}
                         processed++;
                         if(processed%25==0||processed==1||processed==current.Items.Count){
                             int p=processed,n=ok.Count,f=failed;
-                            BeginInvoke((Action)(()=>{progress.Value=p;status.Text=String.Format("已处理 {0:N0}/{1:N0}，成功 {2:N0}，失败 {3:N0}",p,current.Items.Count,n,f);}));
+                            BeginInvoke((Action)(()=>{progress.Value=p;status.Text=L.T("processing",p,current.Items.Count,n,f);}));
                         }
                     }
                     if(ok.Count>0)Engine.WriteXml(output,ok);
                 });
-                progress.Value=processed;status.Text=String.Format("{0} 成功 {1:N0}，失败 {2:N0}，未处理 {3:N0}。",token.IsCancellationRequested?"已停止。":"转换完成。",ok.Count,failed,current.Items.Count-processed);
-                if(ok.Count>0)log.AppendText(Environment.NewLine+"已生成 config.xml（"+ok.Count.ToString("N0")+" 条记录）。");else log.AppendText(Environment.NewLine+"没有成功转换的头像，未生成 XML。");
-                if(failed>0)log.AppendText(Environment.NewLine+String.Join(Environment.NewLine,errors)+(failed>errors.Count?Environment.NewLine+"其余错误未显示。":""));
-            }catch(Exception e){status.Text="处理停止："+e.Message;log.AppendText(Environment.NewLine+"已输出 "+ok.Count+" 张；请检查 XML 是否成功生成。");}
+                progress.Value=processed;status.Text=L.T("result",L.T(token.IsCancellationRequested?"stopped":"done"),ok.Count,failed,current.Items.Count-processed);
+                if(ok.Count>0)log.AppendText(Environment.NewLine+L.T("xmlDone",ok.Count));else log.AppendText(Environment.NewLine+L.T("xmlNone"));
+                if(failed>0)log.AppendText(Environment.NewLine+String.Join(Environment.NewLine,errors)+(failed>errors.Count?Environment.NewLine+L.T("moreErrors"):""));
+            }catch(Exception e){status.Text=L.T("processStopped",e.Message);log.AppendText(Environment.NewLine+L.T("checkXml",ok.Count));}
             finally{cts.Dispose();cts=null;busy=false;RefreshControls();}
         }
+        internal void TestSwitchLanguage(int i){language.SelectedIndex=i;if(Text!=L.T("app")||scan.Text!=L.T("scan"))throw new Exception("UI language switch failed");}
     }
     static class Program {
         [STAThread]static int Main(string[] args){
-            if(args.Length==2&&args[0]=="--self-test"){try{Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);using(var form=new MainForm()){form.CreateControl();}return Engine.SelfTest(args[1]);}catch(Exception e){try{File.WriteAllText(Path.Combine(args[1],"FAIL.txt"),e.ToString());}catch{}return 1;}}
             Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainForm());return 0;
+            if(args.Length==2&&args[0]=="--self-test"){try{
+                Directory.CreateDirectory(args[1]);string prefs=Path.Combine(args[1],"isolated-settings","language.txt");
+                L.ValidateAll();
+                if(L.Load(prefs)!=-1)throw new Exception("Expected first-launch language prompt");
+                using(var dialog=new LanguageDialog()){dialog.CreateControl();if(dialog.SelectedLanguage!=-1)throw new Exception("Language selected before explicit choice");}
+                for(int i=0;i<L.Codes.Length;i++){
+                    if(!L.Save(prefs,i)||L.Load(prefs)!=i)throw new Exception("Language preference round-trip failed: "+L.Codes[i]);
+                    L.Current=i;using(var form=new MainForm(prefs)){form.CreateControl();form.TestSwitchLanguage((i+1)%L.Codes.Length);if(L.Load(prefs)!=(i+1)%L.Codes.Length)throw new Exception("Live change not saved");}
+                }
+                L.Current=0;int result=Engine.SelfTest(args[1]);File.AppendAllText(Path.Combine(args[1],"PASS.txt"),Environment.NewLine+"PASS: four complete translations, first-launch dialog constructed, preference persistence, four language UI constructions and live changes.");return result;
+            }catch(Exception e){try{File.WriteAllText(Path.Combine(args[1],"FAIL.txt"),e.ToString());}catch{}return 1;}}
+            string settings=L.SettingsPath;int chosen=L.Load(settings);
+            if(chosen<0){using(var dialog=new LanguageDialog()){if(dialog.ShowDialog()!=DialogResult.OK||dialog.SelectedLanguage<0)return 0;chosen=dialog.SelectedLanguage;}
+                L.Current=chosen;if(!L.Save(settings,chosen))MessageBox.Show(L.T("prefsFail"),L.T("app"),MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            }else L.Current=chosen;
+            Application.Run(new MainForm(settings));return 0;
         }
     }
 }
-

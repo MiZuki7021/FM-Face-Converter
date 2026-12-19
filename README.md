@@ -1,29 +1,32 @@
 # FM Face Converter
 
-**FM 头像批量转换及 XML 生成工具（Windows）**
+FM 头像批量转换及 XML 生成工具 · Face image conversion and XML mapping for Football Manager
 
-将 Football Manager 自定义头像转换为实际 PNG 图像，统一文件命名并生成对应的 config.xml。无需 Python 或浏览器。中文 Windows 桌面界面。
+简体中文 · English · 日本語 · 한국어
 
-A lightweight Windows utility for Football Manager that batch-converts face images to PNG, automatically renames files, preserves regen UID prefixes (`r-`), and generates `config.xml` mappings. The desktop UI is in Chinese; no installation or Python is required.
+**[Download v1.2.0 (Windows EXE)](https://github.com/MiZuki7021/FM-Face-Converter/releases/latest)** · [Release history](https://github.com/MiZuki7021/FM-Face-Converter/releases)
 
-## 下载 / Download
+A lightweight, offline Windows desktop utility that batch-converts WebP, PNG, JPEG and BMP face images to real PNG files, renames them to face_UID.png, retains regen r- prefixes and generates config.xml. No Python or browser required.
 
-当前版本：**v1.1.0**。从 [GitHub Releases](https://github.com/MiZuki7021/FM-Face-Converter/releases) 下载 `FM_Face_Converter.exe` 后双击运行。
+## 简体中文
 
-[Download the Windows executable](https://github.com/MiZuki7021/FM-Face-Converter/releases/latest) · [Release history](https://github.com/MiZuki7021/FM-Face-Converter/releases)
+第一次启动时选择语言，之后软件会自动记忆，也可以在界面右上角切换。选择头像来源文件夹与独立的空输出目录，扫描并预览，再点击开始转换。支持扫描子文件夹，保留原始图片尺寸和文件；同一 UID 的重复文件会被跳过，XML 仅包含成功转换的头像。
 
-系统要求：Windows 10/11，.NET Framework 4.x，系统需提供对应的图像解码器（WebP 支持取决于 Windows 图像编解码器）。无需安装程序。EXE 未进行商业代码签名。
+## English
 
-## 使用方法 / Usage
+Select a language when launching for the first time. The application remembers your choice; use the menu in the upper-right corner to switch languages. Choose a source folder and a separate empty output folder, scan and preview, then convert. Subfolder scanning is optional. Original files and dimensions are preserved; duplicate UIDs are skipped. Only successfully converted images are included in the XML.
 
-1. 选择原头像文件夹。
-2. 选择独立、空的输出文件夹。
-3. 点击“扫描并预览”，检查 UID 和冲突。
-4. 点击“开始转换”。转换结果和 config.xml 将写入输出目录。
+## 日本語
 
-支持 WebP、PNG、JPEG、BMP；保留原图尺寸与原始文件。若多个来源文件具有同一 UID，则跳过冲突项，避免错误覆盖。取消任务后，XML 仅包含已成功处理的头像。
+初回起動時に言語を選択してください。選択した言語は保存され、右上のメニューから変更できます。元画像のフォルダーと別の空の出力フォルダーを指定し、検索・プレビューを行ってから「変換開始」をクリックします。サブフォルダーの検索にも対応しています。元の画像とサイズは保持され、UID が重複する画像は除外されます。XML には変換に成功した画像のみが記録されます。
 
-| 原始名称 | 输出名称 | 游戏 UID |
+## 한국어
+
+처음 실행할 때 언어를 선택하세요. 선택한 언어는 저장되며 오른쪽 위 메뉴에서 변경할 수 있습니다. 원본 폴더와 별도의 빈 출력 폴더를 선택하고 검색 및 미리보기 후 변환을 시작하세요. 하위 폴더도 검색할 수 있습니다. 원본 파일과 이미지 크기는 보존되고, 중복 UID는 제외됩니다. XML에는 변환에 성공한 사진만 기록됩니다.
+
+## Naming / 命名 / ファイル名 / 파일명
+
+| Input | Output | Game UID |
 |---|---|---|
 | 2568.webp | face_2568.png | 2568 |
 | 2002049853.webp | face_2002049853.png | 2002049853 |
@@ -40,17 +43,21 @@ A lightweight Windows utility for Football Manager that batch-converts face imag
 </record>
 ```
 
-普通 UID 与带 r- 前缀的 UID 独立识别。
+## Requirements
 
-## 构建 / Build
+Windows 10/11 and .NET Framework 4.x with suitable system image codecs. WebP decoding depends on Windows codec availability. The executable is unsigned.
 
-源码：`FMFaceConverter.cs`。在 Windows PowerShell 中运行：
+Language preferences are saved to %LOCALAPPDATA%\FMFaceConverter\language.txt. Windows-provided dialogs and system error text can still follow the system language.
+
+## Build
 
 ```powershell
 .\build.ps1
 ```
 
-脚本调用系统 .NET Framework 编译器生成 Windows EXE，无需依赖第三方库。构建后运行以下自检（使用新的临时目录）：
+The script invokes the Windows .NET Framework C# compiler. No third-party runtime libraries are bundled.
+
+## Self-test
 
 ```powershell
 $test = Join-Path $env:TEMP ("FMFaceConverter-test-" + [guid]::NewGuid())
@@ -59,6 +66,6 @@ $p = Start-Process .\FM_Face_Converter.exe -ArgumentList '--self-test',"`"$test`
 Get-Content (Join-Path $test 'PASS.txt')
 ```
 
-自检覆盖 WebP 转真实 PNG、像素尺寸、UID 前缀、重复处理、XML 解析和原文件保护。
+Covers all four localizations, language preference persistence, UI initialization and live language switching, WebP-to-PNG conversion, UID mapping, XML parsing and original file protection.
 
-本项目是独立的社区实用工具，与 Football Manager、Sports Interactive 或 SEGA 无官方关联。不包含游戏头像、第三方素材或数据库。
+This is an independent community utility, not affiliated with Football Manager, Sports Interactive or SEGA. No game assets are included.
